@@ -193,6 +193,26 @@ Frontend:
 cd frontend/inventory-app && npm ci && npm run lint && npm test && npm run build   # 109 unit tests
 ```
 
+## Load test (k6, local, demo data)
+
+Two k6 scripts live in `tests/yuk/`. Run them on a local or test environment only, never in production.
+
+- `okuma_yuku.js`: read-only (GET). Ramps 10 to 25 virtual users (VUs) over about 3 minutes. Thresholds: error rate below 1 %, p95 below 500 ms.
+- `yazma_yuku.js`: **writes data**. Race (120 concurrent exits on a product with 50 units), idempotency, reversal, authorization and ledger-consistency checks. Take a backup first (`backup.bat`) and restore afterwards (`restore.bat`).
+
+The exact commands are in the header comment of each script (demo passwords are passed as environment variables).
+
+Results of 16 November 2026 (commit `d381465`, one laptop, demo data, restored from backup after every run):
+
+| Test | Load | Requests | Errors | Latency |
+|---|---|---|---|---|
+| Read | 25 VUs, 3 min | 5,125 | 0 % | p95 19.2 ms (threshold 500 ms) |
+| Write, race, authorization | up to 100 VUs | 16,458 | 0 % | read p95 15.05 ms, write p95 521.42 ms (threshold 1500 ms), slowest write 1.37 s |
+
+In the write test the counters for flow errors, race violations, authorization bypasses, cost leaks and consistency violations were all 0.
+
+Limits: one laptop and demo data. This is not a capacity guarantee for a production server, and the numbers apply to the commit named above; re-run after code changes.
+
 ## API summary
 
 ```
